@@ -157,7 +157,7 @@ def company_name(symbol):
     path = nc.tpath("data", "instruments_NSE.csv")
     if os.path.exists(path):
         import csv
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             for r in csv.DictReader(f):
                 if r.get("tradingsymbol") == symbol and r.get("name"):
                     return r["name"].title()

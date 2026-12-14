@@ -27,7 +27,7 @@ def universe(path=None):
     for p in [path, nc.tpath("universe.json"), os.path.join(HERE, "fno_universe.json")]:
         if p and os.path.exists(p):
             if p.endswith(".txt"):
-                with open(p, encoding="utf-8") as f:
+                with open(p, encoding="utf-8-sig") as f:
                     return [s.strip().upper() for s in f if s.strip() and not s.startswith("#")]
             obj = nc.load_json(p)
             return list(obj["symbols"] if isinstance(obj, dict) else obj)

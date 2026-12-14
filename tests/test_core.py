@@ -120,6 +120,19 @@ class DataCli(Workspace):
         p = self.read("prices.json")["quotes"]["RELIANCE"]
         self.assertEqual((p["last"], p["prev_close"], p["upper_circuit"]), (1283.7, 1284.7, 1412))
 
+    def test_config_written_by_powershell_51(self):
+        """Windows PowerShell 5.1 writes UTF-8 with a byte-order mark."""
+        with open(os.path.join(self.tdir, "config.json"), "wb") as f:
+            f.write(b"\xef\xbb\xbf" + json.dumps({"max_loss_per_trade": 1500}).encode("utf-8"))
+        out, _ = self.run_cli("data", "status", now="2026-12-15 10:00")
+        self.assertIn("market     open", out)
+        sys.path.insert(0, os.path.join(ROOT, "core"))
+        os.environ["TRADER_DIR"] = self.tdir
+        try:
+            self.assertEqual(nc.load_config()["max_loss_per_trade"], 1500)
+        finally:
+            os.environ.pop("TRADER_DIR")
+
     def test_shipped_universe(self):
         with open(os.path.join(ROOT, "nse-data", "fno_universe.json")) as f:
             u = json.load(f)

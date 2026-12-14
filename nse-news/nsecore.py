@@ -300,7 +300,7 @@ def tpath(*parts):
 
 def load_json(path, default=None):
     try:
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             return json.load(f)
     except FileNotFoundError:
         return default
@@ -628,7 +628,7 @@ def kite_instruments(exchange="NSE", max_age_hours=12):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "wb") as f:
             f.write(body)
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, "r", encoding="utf-8-sig") as f:
         return list(csv.DictReader(f))
 
 

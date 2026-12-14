@@ -108,6 +108,22 @@ Copy `nse-budget/config.example.json` to `trader/config.json`:
 - **Bank Nifty**: monthly expiry (last Tuesday), lot size and freeze quantity
   read from Kite (30 and 601 in Dec 2026).
 
+## Research
+
+`research/bnf_orb_vectorbt.py` tests the Bank Nifty opening-range breakout
+over a grid of stops and targets with [vectorbt](https://github.com/polakowo/vectorbt)
+(`pip install vectorbt`; not needed by the skills). Run it from the folder
+that holds `trader\`:
+
+```powershell
+python $HOME\project-trade4\research\bnf_orb_vectorbt.py
+```
+
+It reads `trader/data/NIFTY_BANK_5minute.json`, estimates option moves from
+index moves at delta 0.5, charges Zerodha's fees per trade and ranks the
+settings by average R, split into older and recent halves. A ranking, not a
+promise: paper-trade the setting you pick.
+
 ## Tests
 
 ```bash

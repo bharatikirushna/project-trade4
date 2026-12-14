@@ -1,0 +1,36 @@
+{
+  "capital": 100000,
+  "max_loss_per_trade": 500,
+  "daily_loss_limit": 1500,
+  "max_trades_per_day": 3,
+  "min_reward_risk": 1.5,
+  "cash_buffer_pct": 10,
+  "max_position_pct": 100,
+  "mis_leverage": 5,
+  "entry_window": [
+    "09:30",
+    "14:30"
+  ],
+  "flat_by": "15:15",
+  "or_minutes": 15,
+  "allow_short": true,
+  "allow_options": true,
+  "allow_cnc": false,
+  "allow_market_orders": false,
+  "blocked_symbols": [],
+  "min_turnover_cr": 25,
+  "min_expectancy_r": 0.15,
+  "data_source": "auto",
+  "paper": true,
+  "options": {
+    "window": [
+      "09:15",
+      "10:30"
+    ],
+    "max_lots": 2,
+    "delta": 0.5,
+    "sl_points": 15,
+    "target_points": 30,
+    "product": "MIS"
+  }
+}

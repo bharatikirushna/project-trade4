@@ -1,0 +1,115 @@
+{
+ "data": {
+  "exchange": "NFO",
+  "underlying_name": "NIFTY BANK",
+  "expiry": "2026-12-29",
+  "expiry_type": "monthly",
+  "expiries": [
+   "2026-12-29",
+   "2027-01-25"
+  ],
+  "strikes": [
+   {
+    "strike": 64300,
+    "call": {
+     "tradingsymbol": "BANKNIFTY26DEC64300CE",
+     "exchange": "NFO",
+     "instrument_token": 15352066,
+     "strike": 64300,
+     "tick_size": 0.05,
+     "lot_size": 30,
+     "instrument_type": "CE",
+     "segment": "NFO-OPT",
+     "freeze_quantity": 601,
+     "expiry_date": "2026-12-29",
+     "lower_circuit_limit": 0.05,
+     "upper_circuit_limit": 2423.7
+    },
+    "put": {
+     "tradingsymbol": "BANKNIFTY26DEC64300PE",
+     "exchange": "NFO",
+     "instrument_token": 15352322,
+     "strike": 64300,
+     "tick_size": 0.05,
+     "lot_size": 30,
+     "instrument_type": "PE",
+     "segment": "NFO-OPT",
+     "freeze_quantity": 601,
+     "expiry_date": "2026-12-29",
+     "lower_circuit_limit": 0.05,
+     "upper_circuit_limit": 1630.25
+    }
+   },
+   {
+    "strike": 64400,
+    "call": {
+     "tradingsymbol": "BANKNIFTY26DEC64400CE",
+     "exchange": "NFO",
+     "instrument_token": 15352578,
+     "strike": 64400,
+     "tick_size": 0.05,
+     "lot_size": 30,
+     "instrument_type": "CE",
+     "segment": "NFO-OPT",
+     "freeze_quantity": 601,
+     "expiry_date": "2026-12-29",
+     "lower_circuit_limit": 0.05,
+     "upper_circuit_limit": 2334.05
+    },
+    "put": {
+     "tradingsymbol": "BANKNIFTY26DEC64400PE",
+     "exchange": "NFO",
+     "instrument_token": 15352834,
+     "strike": 64400,
+     "tick_size": 0.05,
+     "lot_size": 30,
+     "instrument_type": "PE",
+     "segment": "NFO-OPT",
+     "freeze_quantity": 601,
+     "expiry_date": "2026-12-29",
+     "lower_circuit_limit": 0.05,
+     "upper_circuit_limit": 1695.4
+    }
+   },
+   {
+    "strike": 64500,
+    "call": {
+     "tradingsymbol": "BANKNIFTY26DEC64500CE",
+     "exchange": "NFO",
+     "instrument_token": 13631490,
+     "strike": 64500,
+     "tick_size": 0.05,
+     "lot_size": 30,
+     "instrument_type": "CE",
+     "segment": "NFO-OPT",
+     "freeze_quantity": 601,
+     "expiry_date": "2026-12-29",
+     "lower_circuit_limit": 0.05,
+     "upper_circuit_limit": 2248.1
+    },
+    "put": {
+     "tradingsymbol": "BANKNIFTY26DEC64500PE",
+     "exchange": "NFO",
+     "instrument_token": 13631746,
+     "strike": 64500,
+     "tick_size": 0.05,
+     "lot_size": 30,
+     "instrument_type": "PE",
+     "segment": "NFO-OPT",
+     "freeze_quantity": 601,
+     "expiry_date": "2026-12-29",
+     "lower_circuit_limit": 0.05,
+     "upper_circuit_limit": 1766.6
+    }
+   }
+  ]
+ },
+ "meta": {
+  "note": "trimmed from Kite MCP option_chain, 14 Dec 2026; spot 64391.65, 64400CE ltp 907.8, 64400PE ltp 866.8"
+ },
+ "pagination": {
+  "from": 162,
+  "limit": 3,
+  "total": 229
+ }
+}

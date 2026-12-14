@@ -1,0 +1,15 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "nse-day-trader-skill",
+  "description": "The NSE Day Trader skill pack for Claude (Zerodha / Kite)",
+  "owner": {"name": "bharatikirushna"},
+  "plugins": [
+    {
+      "name": "nse-day-trader-skill",
+      "description": "Intraday NSE trading skills for Zerodha: scan, news, entry, exit, time machine, sizing, risk, Kite MCP orders, alerts, Bank Nifty options.",
+      "source": "./",
+      "category": "productivity",
+      "homepage": "https://github.com/bharatikirushna/project-trade4"
+    }
+  ]
+}

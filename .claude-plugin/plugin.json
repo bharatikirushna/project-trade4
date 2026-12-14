@@ -1,0 +1,11 @@
+{
+  "name": "nse-day-trader-skill",
+  "description": "11 Claude skills for intraday trading on NSE with Zerodha: F&O stock scanner, news (NSE filings, results dates, F&O ban), entry timer, exit planner, a Time Machine that replays 10,000 sessions, rupee sizing with Zerodha charges, a risk gate, Kite MCP order tickets (paper by default, never without your yes), alerts, and Bank Nifty options.",
+  "version": "1.0.0",
+  "author": {"name": "bharatikirushna"},
+  "homepage": "https://github.com/bharatikirushna/project-trade4",
+  "repository": "https://github.com/bharatikirushna/project-trade4",
+  "license": "MIT",
+  "keywords": ["claude-skills", "nse", "zerodha", "kite", "intraday", "banknifty", "opening-range-breakout", "paper-trading"],
+  "skills": "./"
+}

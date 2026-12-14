@@ -116,7 +116,14 @@ Nifty opening-range breakout with ATM options lost money after charges and
 2 points of slippage at every stop/target tested (10/10 to 50/150), following
 or fading the breakout, with or without a 20-day trend filter. It made money
 only in Oct-Dec 2026, a trending quarter. A setting picked on that quarter
-alone (25/50) looked good and failed on the nine months before it. So the
+alone (25/50) looked good and failed on the nine months before it. Six more
+ideas, fixed before any results were seen (30- and 60-minute ranges, skipping
+expiry week, NR7 days, holding to 15:15, 30-minute + NR7), also lost every
+year-long test (`research/bnf_ideas.py`). The reason: before costs every
+version is close to zero (+0.01R to +0.07R a trade), so the breakout carries
+almost no information, while charges and slippage take 0.30R-0.44R a trade.
+No setting fixes that; a profitable rule needs a much larger edge before
+costs, or trades where costs are small next to the move. So the
 pack now refuses live orders until your own paper record clears the bar
 (`live_gate_*`), and `research/bnf_orb_yearly.py` scores any new idea quarter
 by quarter with costs before you paper-trade it.

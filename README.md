@@ -128,6 +128,14 @@ pack now refuses live orders until your own paper record clears the bar
 (`live_gate_*`), and `research/bnf_orb_yearly.py` scores any new idea quarter
 by quarter with costs before you paper-trade it.
 
+Swing trading (delivery, long only, held days to weeks) was tested next on
+five years of daily bars for the 218 F&O stocks (`research/swing_ideas.py`,
+Dec 2021 - Dec 2026, 0.45% costs a round trip). Against simply holding any
+uptrending stock for 10 days (+0.47% a trade): the 20-day breakout averaged
++0.65% but lost money in 2024, 2025 and 2026, with all of its lead from the
+2023 bull market; RSI(2) dips and bull flags did worse than drift. None is a
+reliable edge, and every figure is flattered by using today's F&O list.
+
 ## Research
 
 `research/bnf_orb_vectorbt.py` tests the Bank Nifty opening-range breakout

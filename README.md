@@ -89,7 +89,7 @@ Copy `nse-budget/config.example.json` to `trader/config.json`:
   "max_trades_per_day": 3, "min_reward_risk": 1.5, "cash_buffer_pct": 10,
   "mis_leverage": 5, "entry_window": ["09:30", "14:30"], "flat_by": "15:15",
   "allow_short": true, "allow_options": true, "min_expectancy_r": 0.15, "paper": true,
-  "options": {"window": ["09:15", "10:30"], "max_lots": 2, "sl_points": 15, "target_points": 30}
+  "options": {"window": ["09:15", "10:30"], "max_lots": 2, "sl_points": 25, "target_points": 50}
 }
 ```
 

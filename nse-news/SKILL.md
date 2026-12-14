@@ -28,8 +28,12 @@ python3 "${CLAUDE_SKILL_DIR}/news.py" --all                         # include it
 - A results date today or tomorrow, a board meeting, or an F&O ban is the
   headline: say it first. A day trade is out before the close, but results
   in market hours, or a stock gapping on news, change the odds.
-- nseindia.com sometimes refuses scripted requests. The script warms a
-  session like a browser and reports any feed that failed; the others still
-  run. If NSE fails, Claude can search the web for "<company> NSE
-  announcement today" and say that is where the item came from.
+- nseindia.com's API often refuses scripts (HTTP 403). The script then
+  uses NSE's own RSS feeds on nsearchives.nseindia.com instead (tagged
+  "NSE RSS"): today's filings and recent board-meeting notices with their
+  meeting dates. Older filings are not in those feeds; say so. If both fail,
+  Claude can search the web for "<company> NSE announcement" and say that
+  is where the item came from.
+- Headlines are searched by company name ("HDFC Bank"), looked up once from
+  Yahoo and kept in trader/data/names.json. Pass --name for a better one.
 - Summarise per stock in a line or two. Do not paste article text; link it.

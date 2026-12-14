@@ -42,6 +42,49 @@ class NewsParsing(unittest.TestCase):
             day, syms = self.m.parse_ban_csv(f.read())
         self.assertEqual((day, syms), ("2026-12-15", ["SAIL", "RBLBANK"]))
 
+    def test_nse_rss_feeds(self):
+        with open(os.path.join(FIX, "nse_rss_announcements.xml"), encoding="utf-8") as f:
+            items = self.m.parse_nse_rss(f.read())
+        self.assertEqual(len(items), 3)
+        self.assertEqual(items[0]["time"].strftime("%d %b %H:%M"), "14 Dec 19:15")
+        self.assertEqual(self.m.link_symbol(items[1]["link"]), "KALYANKJIL")
+        self.assertEqual([i["company"] for i in self.m.rss_for("FORTIS", None, items)], ["Fortis Healthcare Limited"])
+        self.assertEqual(len(self.m.rss_for("HDFCBANK", None, items)), 1)   # "HDFC Bank Limited" -> HDFCBANK
+        hd = self.m.rss_for("HDFCBANK", "HDFC Bank", items)           # by name: the PDF prefix differs
+        self.assertEqual(len(hd), 1)
+        self.assertIn("resignation of Senior Management", hd[0]["desc"])
+        self.assertNotIn("<p>", hd[0]["desc"])
+        with open(os.path.join(FIX, "nse_rss_board_meetings.xml"), encoding="utf-8") as f:
+            bm = self.m.parse_nse_rss(f.read())
+        ev = self.m.rss_events("UNIONBANK", "Union Bank of India", bm, dt.date(2026, 12, 14))
+        self.assertEqual(ev[0]["date"], dt.date(2026, 12, 16))
+
+    def test_names_and_queries(self):
+        self.assertEqual(self.m.clean_name("HDFC Bank Limited"), "HDFC Bank")
+        self.assertEqual(self.m.clean_name("Reliance Industries Ltd."), "Reliance Industries")
+        self.assertEqual(self.m.news_query("HDFCBANK", "HDFC Bank"), '"HDFC Bank" OR HDFCBANK')
+        self.assertEqual(self.m.news_query("HDFCBANK", None), "HDFCBANK NSE")
+
+    def test_nse_session_stops_asking_once_refused(self):
+        calls = []
+        real = self.m.nc.http_get
+
+        def refuse(url, *a, **k):
+            calls.append(url)
+            raise RuntimeError("HTTP 403 from %s Access Denied" % url)
+        self.m.nc.http_get = refuse
+        try:
+            s = self.m.NSESession()
+            with self.assertRaises(RuntimeError):
+                s.get_json("/api/corporate-announcements?index=equities&symbol=SBIN")
+            self.assertEqual(len(calls), 3)                 # API, filings page for cookies, API again
+            self.assertNotIn("https://www.nseindia.com/", calls)   # never the home page
+            with self.assertRaises(RuntimeError):
+                s.get_json("/api/event-calendar?index=equities&symbol=SBIN")
+            self.assertEqual(len(calls), 3)                 # blocked: no more requests
+        finally:
+            self.m.nc.http_get = real
+
     def test_bank_is_not_a_ban(self):
         self.assertNotIn("regulatory", self.m.tag("HDFC Bank shares rise"))
 

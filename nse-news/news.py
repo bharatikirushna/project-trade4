@@ -20,6 +20,7 @@ import argparse
 import datetime as dt
 import email.utils
 import hashlib
+import html
 import http.cookiejar
 import json
 import os
@@ -34,7 +35,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nsecore as nc  # noqa: E402
 
 NSE = "https://www.nseindia.com"
+FILINGS_PAGE = NSE + "/companies-listing/corporate-filings-announcements"
 BAN_URL = "https://nsearchives.nseindia.com/content/fo/fo_secban.csv"
+# NSE's own RSS feeds, served from its static archive host (the same host as
+# the ban list). Online_announcements holds the current day's filings only.
+RSS_URL = "https://nsearchives.nseindia.com/content/RSS/%s.xml"
 
 TAGS = [
     ("results", r"financial result|quarterly result|q[1-4] ?(fy)?\d*|earnings|profit|revenue|ebitda|net loss"),
@@ -129,21 +134,149 @@ def parse_ban_csv(text):
 # ------------------------------------------------------------------ fetching
 
 class NSESession(object):
-    """nseindia.com wants a browser-like visit (cookies) before its API."""
+    """nseindia.com's JSON API. Its home page often answers 403 to scripts
+    even when the API itself works, so the API is tried first; on 401/403
+    the filings page is loaded once for cookies and the call retried. If it
+    is still refused, the session is marked blocked and callers use the RSS
+    feeds instead, without asking again for every stock."""
 
     def __init__(self):
         self.jar = http.cookiejar.CookieJar()
         self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
-        self.warm = False
+        self.warmed = False
+        self.blocked = None
+
+    def _get(self, path):
+        hdr = {"Accept": "application/json, text/plain, */*", "Referer": FILINGS_PAGE,
+               "Accept-Language": "en-IN,en;q=0.9"}
+        body = nc.http_get(NSE + path, hdr, opener=self.opener, timeout=20, retries=0)
+        return json.loads(body.decode("utf-8"))
 
     def get_json(self, path):
-        hdr = {"Accept": "application/json, text/plain, */*", "Referer": NSE + "/", "Accept-Language": "en-IN,en;q=0.9"}
-        if not self.warm:
-            nc.http_get(NSE + "/", {"Accept": "text/html"}, opener=self.opener, timeout=20, retries=1)
-            self.warm = True
-            time.sleep(0.5)
-        body = nc.http_get(NSE + path, hdr, opener=self.opener, timeout=20, retries=1)
-        return json.loads(body.decode("utf-8"))
+        if self.blocked:
+            raise RuntimeError(self.blocked)
+        try:
+            return self._get(path)
+        except (RuntimeError, ValueError) as e:
+            refused = re.search(r"HTTP (401|403)", str(e))
+            if self.warmed or not refused:
+                if refused:
+                    self.blocked = "nseindia.com refused the script (%s)" % refused.group(0)
+                raise
+        self.warmed = True
+        try:  # its own status does not matter; it only hands out cookies
+            nc.http_get(FILINGS_PAGE, {"Accept": "text/html,application/xhtml+xml"}, opener=self.opener,
+                        timeout=20, retries=0)
+        except Exception:
+            pass
+        time.sleep(0.5)
+        try:
+            return self._get(path)
+        except (RuntimeError, ValueError) as e:
+            refused = re.search(r"HTTP (401|403)", str(e))
+            if refused:
+                self.blocked = "nseindia.com refused the script (%s)" % refused.group(0)
+            raise
+
+
+def _rss_tag(block, tag):
+    m = re.search(r"<%s(?:\s[^>]*)?>(.*?)</%s>" % (tag, tag), block, re.S | re.I)
+    if not m:
+        return ""
+    v = m.group(1).strip()
+    c = re.match(r"^<!\[CDATA\[(.*)\]\]>$", v, re.S)
+    if c:
+        v = c.group(1)
+    v = html.unescape(re.sub(r"<[^>]+>", " ", html.unescape(v)))
+    return re.sub(r"\s+", " ", v).strip()
+
+
+def parse_nse_rss(text):
+    """Items of an NSE RSS feed. Parsed with regular expressions rather than
+    an XML parser, so a stray unescaped '&' in a link cannot sink the feed."""
+    out = []
+    for block in re.findall(r"<item\b[^>]*>(.*?)</item>", text, re.S | re.I):
+        pub = _rss_tag(block, "pubDate")
+        when = parse_nse_time(pub)
+        if when is None and pub:
+            try:
+                when = email.utils.parsedate_to_datetime(pub).astimezone(nc.IST)
+            except (TypeError, ValueError):
+                when = None
+        out.append({"company": _rss_tag(block, "title"), "link": _rss_tag(block, "link"),
+                    "desc": _rss_tag(block, "description"), "time": when})
+    return out
+
+
+def link_symbol(link):
+    """NSE names filing PDFs SYMBOL_<timestamp>_....pdf."""
+    base = (link or "").split("?")[0].rstrip("/").rsplit("/", 1)[-1]
+    return base.split("_", 1)[0].upper() if "_" in base else None
+
+
+def _squash(text):
+    return re.sub(r"[^A-Z0-9]", "", (clean_name(text) or "").upper())
+
+
+def rss_for(symbol, name, items):
+    """Filings for one stock: the PDF is named after the symbol, or the
+    company name matches (some filings are named PRIOR_..., not by symbol),
+    or the company name squashed is the symbol (HDFC Bank Limited -> HDFCBANK)."""
+    sym = symbol.upper()
+    key = (name or "").lower()
+    return [it for it in items
+            if link_symbol(it["link"]) == sym or (key and key in it["company"].lower())
+            or _squash(it["company"]) == sym]
+
+
+def rss_events(symbol, name, items, today):
+    out = []
+    for it in rss_for(symbol, name, items):
+        text = it["desc"] or it["company"]
+        dates = []
+        for d in re.findall(r"\b\d{1,2}-[A-Za-z]{3}-\d{4}\b", text):
+            try:
+                dates.append(dt.datetime.strptime(d.title(), "%d-%b-%Y").date())
+            except ValueError:
+                pass
+        ahead = [d for d in dates if d >= today]
+        out.append({"date": min(ahead) if ahead else None, "purpose": text[:140], "desc": text[:200]})
+    return out
+
+
+class NSEFeeds(object):
+    """Fetches each NSE RSS feed at most once per run."""
+
+    def __init__(self):
+        self.cache, self.errors = {}, {}
+
+    def get(self, name):
+        if name not in self.cache:
+            try:
+                body = nc.http_get(RSS_URL % name, {"Referer": NSE + "/",
+                                                    "Accept": "application/rss+xml, application/xml, */*"},
+                                   timeout=30, retries=1)
+                self.cache[name] = parse_nse_rss(body.decode("utf-8", "replace"))
+            except Exception as e:
+                self.cache[name] = None
+                self.errors[name] = str(e)
+        return self.cache[name]
+
+
+def clean_name(name):
+    if not name:
+        return None
+    n = re.sub(r"\s+", " ", name).strip()
+    n = re.sub(r"[\s,]+(limited|ltd\.?)$", "", n, flags=re.I).strip()
+    return n or None
+
+
+def news_query(symbol, name):
+    """Headlines say "HDFC Bank", not "HDFCBANK share": search the name, or
+    the bare symbol, which finance sites print as "NSE: HDFCBANK"."""
+    if name:
+        return '"%s" OR %s' % (name, symbol)
+    return "%s NSE" % symbol
 
 
 def google_news(query, hours):
@@ -154,14 +287,24 @@ def google_news(query, hours):
 
 
 def company_name(symbol):
-    path = nc.tpath("data", "instruments_NSE.csv")
-    if os.path.exists(path):
-        import csv
-        with open(path, encoding="utf-8-sig") as f:
-            for r in csv.DictReader(f):
-                if r.get("tradingsymbol") == symbol and r.get("name"):
-                    return r["name"].title()
-    return None
+    """The company's name for searches: names.json (filled by Yahoo fetches),
+    then Kite's instrument list, then one Yahoo lookup."""
+    n = nc.known_name(symbol)
+    if not n:
+        path = nc.tpath("data", "instruments_NSE.csv")
+        if os.path.exists(path):
+            import csv
+            with open(path, encoding="utf-8-sig") as f:
+                for r in csv.DictReader(f):
+                    if r.get("tradingsymbol") == symbol and r.get("name"):
+                        n = r["name"].title()
+                        break
+    if not n:
+        try:
+            n = nc.yahoo_name(symbol)
+        except Exception:
+            n = None
+    return clean_name(n)
 
 
 def fetch_ban():
@@ -199,7 +342,9 @@ def cmd_run(a):
     since = now - dt.timedelta(hours=a.hours)
     st = seen_state()
     nse = NSESession()
+    feeds = NSEFeeds()
     failures = []
+    used_rss = False
     try:
         ban_day, ban = fetch_ban()
     except Exception as e:
@@ -209,20 +354,32 @@ def cmd_run(a):
     report = {}
     for sym in tickers:
         items, events = [], []
+        name = clean_name(a.name) if (a.name and len(tickers) == 1) else company_name(sym)
         try:
             items += parse_nse_announcements(nse.get_json(
                 "/api/corporate-announcements?index=equities&symbol=%s" % urllib.parse.quote(sym)))
         except Exception as e:
-            failures.append("%s NSE announcements: %s" % (sym, e))
+            rss = feeds.get("Online_announcements")
+            if rss is None:
+                failures.append("%s NSE announcements: %s" % (sym, e))
+            else:
+                used_rss = True
+                for it in rss_for(sym, name, rss):
+                    title = it["desc"] or ("Filing: " + it["link"].rsplit("/", 1)[-1])
+                    items.append({"title": title[:240], "source": "NSE RSS", "link": it["link"],
+                                  "time": it["time"], "feed": "nse"})
         try:
             events = parse_nse_events(nse.get_json("/api/event-calendar?index=equities&symbol=%s"
                                                    % urllib.parse.quote(sym)))
         except Exception as e:
-            failures.append("%s NSE events: %s" % (sym, e))
-        name = a.name if (a.name and len(tickers) == 1) else company_name(sym)
-        query = '"%s" OR "%s share"' % (name, sym) if name else '"%s share" OR "%s stock" NSE' % (sym, sym)
+            bm = feeds.get("Board_Meetings")
+            if bm is None:
+                failures.append("%s NSE events: %s" % (sym, e))
+            else:
+                used_rss = True
+                events = rss_events(sym, name, bm, now.date())
         try:
-            items += google_news(query, a.hours)
+            items += google_news(news_query(sym, name), a.hours)
         except Exception as e:
             failures.append("%s Google News: %s" % (sym, e))
         fresh = []
@@ -260,6 +417,11 @@ def cmd_run(a):
                                                     if i["time"] else None) for i in v["items"]]}
                                                     for k, v in report.items()}})
     print("\n%d new items for %d stocks -> %s" % (total_new, len(tickers), nc.tpath("news.json")))
+    if used_rss:
+        print("NSE filings came from NSE's RSS feeds (%s): today's filings and recent board-meeting "
+              "notices only, so older filings may be missing" % (nse.blocked or "the API failed"))
+    for name_, err in feeds.errors.items():
+        failures.append("NSE RSS %s: %s" % (name_, err))
     if failures:
         print("feeds that failed (the rest ran):")
         for f in failures[:12]:

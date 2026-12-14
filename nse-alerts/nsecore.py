@@ -698,6 +698,42 @@ def yahoo_symbol(symbol):
     return YAHOO_INDEX.get(s, s + ".NS")
 
 
+def names_path():
+    return tpath("data", "names.json")
+
+
+def known_name(symbol):
+    """Company name for an NSE symbol, from trader/data/names.json."""
+    return (load_json(names_path(), {}) or {}).get(symbol.upper())
+
+
+def remember_name(symbol, name):
+    if not name:
+        return
+    cur = load_json(names_path(), {}) or {}
+    if cur.get(symbol.upper()) != name:
+        cur[symbol.upper()] = name
+        save_json(names_path(), cur)
+
+
+def _yahoo_meta_name(obj):
+    try:
+        meta = obj["chart"]["result"][0]["meta"]
+        return meta.get("longName") or meta.get("shortName")
+    except (KeyError, IndexError, TypeError):
+        return None
+
+
+def yahoo_name(symbol):
+    """Look up a company name from Yahoo's chart metadata and remember it."""
+    url = "https://query2.finance.yahoo.com/v8/finance/chart/%s?interval=1d&range=1d" % \
+          urllib.parse.quote(yahoo_symbol(symbol))
+    obj = json.loads(http_get(url, {"Accept": "application/json"}, retries=1).decode("utf-8"))
+    name = _yahoo_meta_name(obj)
+    remember_name(symbol, name)
+    return name
+
+
 def yahoo_chart(symbol, interval, start, end):
     yi = YAHOO_INTERVAL.get(interval)
     if not yi:
@@ -711,6 +747,11 @@ def yahoo_chart(symbol, interval, start, end):
                                 "interval": yi, "includePrePost": "false"}))
     obj = json.loads(http_get(url, {"Accept": "application/json"}).decode("utf-8"))
     bars = _parse_yahoo(obj)
+    if not symbol.upper() in YAHOO_INDEX:
+        try:
+            remember_name(symbol, _yahoo_meta_name(obj))  # for nse-news searches
+        except Exception:
+            pass
     if interval == "day":  # Yahoo stamps daily bars at the open; keep the date
         bars = [Bar(at(b.t.date(), MARKET_OPEN), b.o, b.h, b.l, b.c, b.v) for b in bars]
     return bars, obj

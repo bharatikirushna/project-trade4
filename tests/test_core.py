@@ -133,6 +133,19 @@ class DataCli(Workspace):
         finally:
             os.environ.pop("TRADER_DIR")
 
+    def test_config_written_with_powershell_redirect(self):
+        """`'{...}' > trader\\config.json` in PowerShell 5.1 writes UTF-16."""
+        with open(os.path.join(self.tdir, "config.json"), "wb") as f:
+            f.write(json.dumps({"max_loss_per_trade": 1500}).encode("utf-16"))
+        with open(os.path.join(self.tmp, "u.txt"), "wb") as f:
+            f.write("RELIANCE\r\nSBIN\r\n".encode("utf-16"))
+        os.environ["TRADER_DIR"] = self.tdir
+        try:
+            self.assertEqual(nc.load_config()["max_loss_per_trade"], 1500)
+            self.assertEqual(nc.read_text(os.path.join(self.tmp, "u.txt")).split(), ["RELIANCE", "SBIN"])
+        finally:
+            os.environ.pop("TRADER_DIR")
+
     def test_shipped_universe(self):
         with open(os.path.join(ROOT, "nse-data", "fno_universe.json")) as f:
             u = json.load(f)

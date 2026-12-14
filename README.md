@@ -114,7 +114,7 @@ Copy `nse-budget/config.example.json` to `trader/config.json`:
 python -m unittest discover -s tests -v
 ```
 
-52 offline tests on real Kite fixtures (RELIANCE candles and a Bank Nifty
+53 offline tests on real Kite fixtures (RELIANCE candles and a Bank Nifty
 chain captured on 14 Dec 2026) and synthetic sessions. After editing
 `core/nsecore.py`, run `python tools/sync_core.py`: every skill carries its
 own copy so it can be installed alone, and a test fails if any copy drifts.

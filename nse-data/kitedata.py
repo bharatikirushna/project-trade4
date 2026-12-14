@@ -36,8 +36,8 @@ def universe_symbols(path=None):
     for p in [path, nc.tpath("universe.json"), os.path.join(HERE, "fno_universe.json")]:
         if p and os.path.exists(p):
             if p.endswith(".txt"):
-                with open(p, encoding="utf-8-sig") as f:
-                    return [s.strip().upper() for s in f if s.strip() and not s.startswith("#")], p
+                return [s.strip().upper() for s in nc.read_text(p).splitlines()
+                        if s.strip() and not s.startswith("#")], p
             obj = nc.load_json(p)
             return list(obj["symbols"] if isinstance(obj, dict) else obj), p
     raise SystemExit("error: no universe file")
@@ -125,9 +125,7 @@ def cmd_quotes(a):
 def cmd_import(a):
     """Bring a Kite MCP result (market mode=historical), a Kite REST body or
     a Yahoo chart JSON into the standard candle file."""
-    with open(a.file, encoding="utf-8-sig") as f:
-        text = f.read()
-    obj = json.loads(text)
+    obj = json.loads(nc.read_text(a.file))
     if isinstance(obj, list) and obj and isinstance(obj[0], dict) and obj[0].get("type") == "text":
         obj = json.loads(obj[0]["text"])  # a saved MCP tool-result envelope
     bars = nc.parse_candles(obj)
@@ -141,8 +139,7 @@ def cmd_import(a):
 
 
 def cmd_import_quotes(a):
-    with open(a.file, encoding="utf-8-sig") as f:
-        obj = json.load(f)
+    obj = json.loads(nc.read_text(a.file))
     if isinstance(obj, list) and obj and isinstance(obj[0], dict) and obj[0].get("type") == "text":
         obj = json.loads(obj[0]["text"])
     data = obj.get("data", obj)
@@ -157,8 +154,8 @@ def cmd_universe(a):
         src = "Kite Connect instrument master (NFO futures)"
     elif a.from_file:
         if a.from_file.endswith(".txt"):
-            with open(a.from_file, encoding="utf-8-sig") as f:
-                names = sorted({s.strip().upper() for s in f if s.strip() and not s.startswith("#")})
+            names = sorted({s.strip().upper() for s in nc.read_text(a.from_file).splitlines()
+                            if s.strip() and not s.startswith("#")})
             src = a.from_file
         else:
             obj = nc.load_json(a.from_file)

@@ -298,10 +298,20 @@ def tpath(*parts):
     return os.path.join(tdir(), *parts)
 
 
+def read_text(path):
+    """A text file in UTF-8 (with or without a BOM) or UTF-16 with a BOM.
+    Windows PowerShell 5.1 writes UTF-16 for `>` and Out-File, and UTF-8
+    with a BOM for -Encoding UTF8, so accept all three."""
+    with open(path, "rb") as f:
+        raw = f.read()
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
+    return raw.decode("utf-8-sig")
+
+
 def load_json(path, default=None):
     try:
-        with open(path, "r", encoding="utf-8-sig") as f:
-            return json.load(f)
+        return json.loads(read_text(path))
     except FileNotFoundError:
         return default
     except ValueError as e:

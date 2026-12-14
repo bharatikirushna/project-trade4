@@ -135,6 +135,8 @@ uptrending stock for 10 days (+0.47% a trade): the 20-day breakout averaged
 +0.65% but lost money in 2024, 2025 and 2026, with all of its lead from the
 2023 bull market; RSI(2) dips and bull flags did worse than drift. None is a
 reliable edge, and every figure is flattered by using today's F&O list.
+Taking breakouts only while the Nifty 50 is above its 200-day average raised
+the average to +0.82% a trade but still lost in 2024, 2025 and 2026.
 
 ## Research
 

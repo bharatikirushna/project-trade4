@@ -94,6 +94,23 @@ class Candles(unittest.TestCase):
         self.assertEqual(nc.sma([1, 2, 3, 4], 2), 3.5)
 
 
+class Output(unittest.TestCase):
+    def test_rupee_sign_on_a_windows_code_page(self):
+        """Claude Code on Windows reads script output through a pipe in cp1252."""
+        import io
+        buf = io.BytesIO()
+        fake = io.TextIOWrapper(buf, encoding="cp1252")
+        real = sys.stdout
+        sys.stdout = fake
+        try:
+            nc.utf8_output()
+            print("HDFC Bank target \u20b9 1,050 \u0939\u093f\u0902\u0926\u0940")
+            sys.stdout.flush()
+        finally:
+            sys.stdout = real
+        self.assertIn("\u20b9".encode("utf-8"), buf.getvalue())
+
+
 class Money(unittest.TestCase):
     def test_indian_grouping(self):
         self.assertEqual(nc.inr(1234567.5), "Rs 12,34,567.50")

@@ -34,7 +34,23 @@ import urllib.request
 from collections import OrderedDict, namedtuple
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 
-CORE_VERSION = "1.0.0"
+CORE_VERSION = "1.0.1"
+
+
+def utf8_output():
+    """Headlines and company names can hold any character (the rupee sign,
+    Hindi). When Claude Code reads a script's output on Windows, Python
+    writes it in the old code page, which cannot encode them, and the
+    script crashes. Write UTF-8, and replace anything that still fails."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if (stream.encoding or "").lower().replace("-", "").replace("_", "") != "utf8":
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
+utf8_output()
 
 # --------------------------------------------------------------------- time
 

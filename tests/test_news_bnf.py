@@ -62,8 +62,9 @@ class NewsParsing(unittest.TestCase):
     def test_names_and_queries(self):
         self.assertEqual(self.m.clean_name("HDFC Bank Limited"), "HDFC Bank")
         self.assertEqual(self.m.clean_name("Reliance Industries Ltd."), "Reliance Industries")
-        self.assertEqual(self.m.news_query("HDFCBANK", "HDFC Bank"), '"HDFC Bank" OR HDFCBANK')
-        self.assertEqual(self.m.news_query("HDFCBANK", None), "HDFCBANK NSE")
+        self.assertEqual(self.m.news_query("FORTIS", "Fortis Healthcare"), '"Fortis Healthcare"')
+        self.assertNotIn("OR", self.m.news_query("FORTIS", "Fortis Healthcare"))
+        self.assertEqual(self.m.news_query("HDFCBANK", None), '"HDFCBANK" NSE')
 
     def test_nse_session_stops_asking_once_refused(self):
         calls = []

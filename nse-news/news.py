@@ -272,11 +272,13 @@ def clean_name(name):
 
 
 def news_query(symbol, name):
-    """Headlines say "HDFC Bank", not "HDFCBANK share": search the name, or
-    the bare symbol, which finance sites print as "NSE: HDFCBANK"."""
+    """Headlines say "HDFC Bank", not "HDFCBANK share", so search the exact
+    company name. The bare symbol is left out when a name is known: a symbol
+    that is also a word (FORTIS, TITAN, TRENT) pulls in unrelated news.
+    Without a name, the quoted symbol next to "NSE" is the best guess."""
     if name:
-        return '"%s" OR %s' % (name, symbol)
-    return "%s NSE" % symbol
+        return '"%s"' % name
+    return '"%s" NSE' % symbol
 
 
 def google_news(query, hours):
@@ -414,7 +416,7 @@ def cmd_run(a):
     nc.save_json(nc.tpath("state", "news_seen.json"), st)
     nc.save_json(nc.tpath("news.json"), {"made_at": now.isoformat(timespec="seconds"), "hours": a.hours,
                                          "report": {k: {"flags": v["flags"], "items": [dict(i, time=i["time"].isoformat()
-                                                    if i["time"] else None) for i in v["items"]]}
+                                                    if i["time"] else None) for i in v["items"][:25]]}
                                                     for k, v in report.items()}})
     print("\n%d new items for %d stocks -> %s" % (total_new, len(tickers), nc.tpath("news.json")))
     if used_rss:

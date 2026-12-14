@@ -152,6 +152,14 @@ class DataCli(Workspace):
         self.assertGreater(len(u["symbols"]), 150)
         self.assertIn("RELIANCE", u["symbols"])
         self.assertNotIn("BANKNIFTY", u["symbols"])
+        self.assertFalse([s for s in u["symbols"] if s.startswith("NIFTY")], "index futures in the stock list")
+        sys.path.insert(0, os.path.join(ROOT, "nse-data"))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("kd", os.path.join(ROOT, "nse-data", "kitedata.py"))
+        kd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(kd)
+        self.assertTrue(kd.is_index_name("NIFTYFPI") and kd.is_index_name("SENSEX50"))
+        self.assertFalse(kd.is_index_name("RELIANCE"))
 
 
 class Repo(unittest.TestCase):

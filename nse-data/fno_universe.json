@@ -1,5 +1,5 @@
 {
- "source": "Kite instrument master via Zerodha MCP, NFO stock futures, Dec 2026 series",
+ "source": "Kite instrument master via Zerodha MCP, NFO stock futures, Dec 2026 series; index futures removed",
  "as_of": "2026-12-14",
  "symbols": [
   "360ONE",
@@ -148,7 +148,6 @@
   "NBCC",
   "NESTLEIND",
   "NHPC",
-  "NIFTYFPI",
   "NMDC",
   "NTPC",
   "NYKAA",
@@ -369,7 +368,6 @@
   "NBCC": 6500,
   "NESTLEIND": 500,
   "NHPC": 6950,
-  "NIFTYFPI": 1100,
   "NMDC": 6750,
   "NTPC": 1500,
   "NYKAA": 3125,
@@ -448,6 +446,7 @@
   "FINNIFTY": 60,
   "NIFTY": 65,
   "MIDCPNIFTY": 120,
-  "BANKNIFTY": 30
+  "BANKNIFTY": 30,
+  "NIFTYFPI": 1100
  }
 }

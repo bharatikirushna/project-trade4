@@ -27,7 +27,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import nsecore as nc  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-INDEXES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50"}
+INDEXES = {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "NIFTYFPI"}
+INDEX_PREFIXES = ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX", "BANKEX")
+
+
+def is_index_name(name):
+    """Index futures share the NFO segment with stock futures; keep them out
+    of a stock universe."""
+    n = (name or "").upper()
+    return n in INDEXES or n.startswith(INDEX_PREFIXES)
 
 
 def universe_symbols(path=None):
@@ -150,8 +158,11 @@ def cmd_import_quotes(a):
 def cmd_universe(a):
     if a.source == "kite" or (a.source == "auto" and nc.kite_creds() and not a.from_file):
         rows = nc.kite_instruments("NFO")
-        names = sorted({r["name"] for r in rows if r.get("segment") == "NFO-FUT" and r["name"] not in INDEXES})
-        src = "Kite Connect instrument master (NFO futures)"
+        equities = {r["tradingsymbol"] for r in nc.kite_instruments("NSE")
+                    if r.get("instrument_type") == "EQ" and r.get("segment") == "NSE"}
+        names = sorted({r["name"] for r in rows if r.get("segment") == "NFO-FUT"
+                        and not is_index_name(r["name"]) and r["name"] in equities})
+        src = "Kite Connect instrument master (NFO stock futures that trade as NSE equities)"
     elif a.from_file:
         if a.from_file.endswith(".txt"):
             names = sorted({s.strip().upper() for s in nc.read_text(a.from_file).splitlines()
@@ -162,7 +173,8 @@ def cmd_universe(a):
             if isinstance(obj, list) and obj and obj[0].get("type") == "text":
                 obj = json.loads(obj[0]["text"])
             rows = obj.get("data", obj) if isinstance(obj, dict) else obj
-            names = sorted({r["name"] for r in rows if r.get("segment") == "NFO-FUT" and r["name"] not in INDEXES})
+            names = sorted({r["name"] for r in rows if r.get("segment") == "NFO-FUT"
+                            and not is_index_name(r["name"])})
             src = "Kite MCP search result"
     else:
         syms, p = universe_symbols(os.path.join(HERE, "fno_universe.json"))

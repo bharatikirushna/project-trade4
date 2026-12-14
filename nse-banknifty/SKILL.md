@@ -3,8 +3,8 @@ name: nse-banknifty
 description: >-
   Bank Nifty options on the NSE Day Trader chain. Picks the at-the-money
   monthly CE (long) or PE (short) from a Kite MCP option chain with the real
-  lot size and freeze quantity, plans a premium-point stop and target (25 and
-  50 by default), sizes in whole lots so the loss at the stop with charges
+  lot size and freeze quantity, plans a premium-point stop and target (15 and
+  30 by default), sizes in whole lots so the loss at the stop with charges
   (Rs 20 a side, 0.15% STT on the sell) fits your max loss, writes BUY
   orders with an SL (stop-limit) stop, enforces an options window (09:15-10:30),
   warns on expiry day, and maps the plan onto Bank Nifty index bars for the
@@ -45,16 +45,14 @@ python3 "${CLAUDE_SKILL_DIR}/../nse-timemachine/timemachine.py" run --plan trade
 5. `/nse-risk` (options window, whole lots, freeze quantity, buying only),
    then `/nse-broker`. `/nse-alerts add --from-plan` watches the premium.
 
-## Why 25 / 50
+## What the full-year test found
 
-The default was 15 / 30 until 14 Dec 2026. On 62 sessions of Kite data, one
-5-minute bar on an ATM Bank Nifty option normally swings about 44 premium
-points in the first hour, so a 15-point stop was taken out by noise. 25 / 50
-won 53% of 45 signals (15 / 30: 47%) and averaged +0.46R after charges
-(15 / 30: +0.22R), positive in both halves. Breakeven moves, trailing stops,
-range-scaled stops, gap filters and time exits were tested and did not
-improve on it (research/bnf_orb_variants.py). With a Rs 1,500 max loss it
-sizes to 1 lot. These are estimates from index moves; paper results decide.
+On 247 sessions of Kite data (Dec 2025 - Dec 2026), this opening-range rule
+lost money after charges and 2 points of slippage at every stop/target from
+10/10 to 50/150, following or fading the break, with or without a 20-day
+trend filter; it was positive only in Oct-Dec 2026. Say so when the user
+plans a Bank Nifty trade, and never call a setting "better" from one quarter
+of data: research/bnf_orb_yearly.py scores ideas quarter by quarter.
 
 ## Facts used
 

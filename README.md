@@ -89,7 +89,8 @@ Copy `nse-budget/config.example.json` to `trader/config.json`:
   "max_trades_per_day": 3, "min_reward_risk": 1.5, "cash_buffer_pct": 10,
   "mis_leverage": 5, "entry_window": ["09:30", "14:30"], "flat_by": "15:15",
   "allow_short": true, "allow_options": true, "min_expectancy_r": 0.15, "paper": true,
-  "options": {"window": ["09:15", "10:30"], "max_lots": 2, "sl_points": 25, "target_points": 50}
+  "options": {"window": ["09:15", "10:30"], "max_lots": 2, "sl_points": 15, "target_points": 30},
+  "max_consecutive_losses": 2, "live_gate_min_trades": 20, "live_gate_min_r": 0.0
 }
 ```
 
@@ -107,6 +108,18 @@ Copy `nse-budget/config.example.json` to `trader/config.json`:
   any of them under `"charges"` in the config.
 - **Bank Nifty**: monthly expiry (last Tuesday), lot size and freeze quantity
   read from Kite (30 and 601 in Dec 2026).
+
+## What the research found (read this first)
+
+On a full year of Kite data (247 sessions, Dec 2025 - Dec 2026), the Bank
+Nifty opening-range breakout with ATM options lost money after charges and
+2 points of slippage at every stop/target tested (10/10 to 50/150), following
+or fading the breakout, with or without a 20-day trend filter. It made money
+only in Oct-Dec 2026, a trending quarter. A setting picked on that quarter
+alone (25/50) looked good and failed on the nine months before it. So the
+pack now refuses live orders until your own paper record clears the bar
+(`live_gate_*`), and `research/bnf_orb_yearly.py` scores any new idea quarter
+by quarter with costs before you paper-trade it.
 
 ## Research
 
@@ -130,7 +143,7 @@ promise: paper-trade the setting you pick.
 python -m unittest discover -s tests -v
 ```
 
-53 offline tests on real Kite fixtures (RELIANCE candles and a Bank Nifty
+62 offline tests on real Kite fixtures (RELIANCE candles and a Bank Nifty
 chain captured on 14 Dec 2026) and synthetic sessions. After editing
 `core/nsecore.py`, run `python tools/sync_core.py`: every skill carries its
 own copy so it can be installed alone, and a test fails if any copy drifts.

@@ -34,6 +34,15 @@ python3 "${CLAUDE_SKILL_DIR}/ticket.py" log
 python3 "${CLAUDE_SKILL_DIR}/ticket.py" pnl
 ```
 
+## The go-live gate
+
+With `"paper": false`, `approve` refuses an entry until the closed paper
+trades in trader/portfolio.json number at least `live_gate_min_trades` (20)
+and average at least `live_gate_min_r` (0R) after charges. `ticket.py stats`
+shows the record: trades, win rate, average and total after charges,
+profit factor, worst losing streak, max drawdown. Do not offer to lower the
+gate; it is the user's own rule, and only they edit the config.
+
 ## Steps: the entry
 
 1. `show`. Present only READY tickets, in the script's plain words. A

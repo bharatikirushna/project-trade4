@@ -8,6 +8,7 @@
   python ticket.py flatten --symbol RELIANCE     # build the exit ticket (MIS, by flat-by time)
   python ticket.py log
   python ticket.py pnl
+  python ticket.py stats                       # paper record: win rate, avg R, drawdown, go-live gate
 
 This script never talks to Zerodha. After `approve`, it prints the exact
 arguments for the Zerodha MCP `orders` tool (mode=place). Claude makes that
@@ -62,6 +63,53 @@ def verdict_for(o, now):
     return None
 
 
+def closed_trades(paper_only=True):
+    pf = nc.load_json(nc.tpath("portfolio.json"), {}) or {}
+    return [r for r in pf.get("realized", []) if r.get("paper") or not paper_only]
+
+
+def record_stats(rows):
+    """Scorecard for closed trades, all figures after charges."""
+    n = len(rows)
+    if not n:
+        return {"trades": 0}
+    nets = [r["net"] for r in rows]
+    rs = [r["net"] / r["risk"] for r in rows if r.get("risk")]
+    wins = [x for x in nets if x > 0]
+    losses = [x for x in nets if x <= 0]
+    streak = worst = 0
+    for x in nets:
+        streak = streak + 1 if x <= 0 else 0
+        worst = max(worst, streak)
+    peak = cum = dd = 0.0
+    for x in nets:
+        cum += x
+        peak = max(peak, cum)
+        dd = max(dd, peak - cum)
+    return {"trades": n, "win_pct": 100.0 * len(wins) / n, "avg_net": sum(nets) / n, "total_net": sum(nets),
+            "avg_R": (sum(rs) / len(rs)) if rs else None, "r_trades": len(rs),
+            "profit_factor": (sum(wins) / -sum(losses)) if losses and sum(losses) < 0 else None,
+            "worst_losing_streak": worst, "max_drawdown": dd}
+
+
+def live_gate(cfg):
+    """(ok, reason): live entries need the user's paper record to clear their own bar."""
+    need = int(cfg.get("live_gate_min_trades", 20))
+    bar = float(cfg.get("live_gate_min_r", 0.0))
+    s = record_stats(closed_trades(paper_only=True))
+    if not s["trades"]:
+        return need <= 0, "no closed paper trades yet; the go-live gate needs %d" % need
+    if s["trades"] < need:
+        return False, "only %d closed paper trades; the go-live gate needs %d" % (s["trades"], need)
+    score = s["avg_R"] if s["avg_R"] is not None and s["r_trades"] >= need else None
+    if score is not None and score < bar:
+        return False, "paper trades average %+.2fR after charges; the gate needs %+.2fR" % (score, bar)
+    if score is None and s["avg_net"] <= 0:
+        return False, "paper trades average %s after charges; the gate needs a profit" % nc.inr(s["avg_net"])
+    return True, "paper record clears the gate (%d trades, %s)" % (
+        s["trades"], ("%+.2fR" % score) if score is not None else nc.inr(s["avg_net"]))
+
+
 def mcp_args(o):
     args = {k: o[k] for k in MCP_FIELDS if o.get(k) is not None}
     args["mode"] = "place"
@@ -114,6 +162,11 @@ def cmd_approve(a, cfg, now):
         save_state(st)
         raise SystemExit("NOT APPROVED: the reply %r is not a plain yes. Nothing sent." % a.reply)
     trade = b.get("trade") or {}
+    if not cfg["paper"] and o.get("role") == "entry":
+        ok, why = live_gate(cfg)
+        if not ok:
+            raise SystemExit("REFUSED by the go-live gate: %s. Keep paper trading (\"paper\": true); "
+                             "ticket.py stats shows the record." % why)
     entry = {"date": now.date().isoformat(), "time": now.strftime("%H:%M:%S"), "role": o.get("role"),
              "symbol": o["tradingsymbol"], "exchange": o["exchange"], "side": o["transaction_type"],
              "qty": o["quantity"], "reply": a.reply, "fingerprint": fp(o),
@@ -174,9 +227,15 @@ def record_fill(symbol, side, qty, price, now, exchange="NSE", paper=False):
         buy, sell = (p["avg"] * closing, price * closing) if sgn > 0 else (price * closing, p["avg"] * closing)
         kind = "OPT" if exchange in ("NFO", "BFO") else "EQ_INTRADAY"
         ch = nc.trade_charges(kind, buy, sell, cfg=cfg)["total"]
-        realized.append({"date": now.date().isoformat(), "symbol": symbol, "qty": closing, "entry": p["avg"],
-                         "exit": price, "gross": nc.r2(gross), "charges": ch, "net": nc.r2(gross - ch),
-                         "paper": paper})
+        risk = None
+        st = nc.load_json(nc.tpath("state", "broker.json"), {}) or {}
+        for e in reversed(st.get("log", [])):
+            if e.get("symbol") == symbol and e.get("role") == "entry" and e.get("risk"):
+                risk = float(e["risk"]) * closing / max(int(e.get("qty") or closing), 1)
+                break
+        realized.append({"date": now.date().isoformat(), "time": now.strftime("%H:%M"), "symbol": symbol,
+                         "qty": closing, "entry": p["avg"], "exit": price, "gross": nc.r2(gross), "charges": ch,
+                         "net": nc.r2(gross - ch), "risk": nc.r2(risk) if risk else None, "paper": paper})
         p["qty"] += signed
         if p["qty"] == 0:
             p["avg"] = 0.0
@@ -232,11 +291,31 @@ def cmd_pnl(a, cfg, now):
         print("OPEN %s %d @ %.2f" % (s, p["qty"], p["avg"]))
 
 
+def cmd_stats(a, cfg, now):
+    s = record_stats(closed_trades(paper_only=not a.all))
+    label = "all closed trades" if a.all else "closed paper trades"
+    if not s["trades"]:
+        print("no %s yet" % label)
+    else:
+        print("%s: %d   win rate %.0f%%   avg %s   total %s (after charges)" % (
+            label, s["trades"], s["win_pct"], nc.inr(s["avg_net"]), nc.inr(s["total_net"])))
+        if s["avg_R"] is not None:
+            print("avg R %+.2f over %d trades with a known risk" % (s["avg_R"], s["r_trades"]))
+        print("profit factor %s   worst losing streak %d   max drawdown %s" % (
+            "%.2f" % s["profit_factor"] if s["profit_factor"] else "-", s["worst_losing_streak"],
+            nc.inr(s["max_drawdown"])))
+    ok, why = live_gate(cfg)
+    print("go-live gate: %s (%s)" % ("OPEN" if ok else "CLOSED", why))
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--now")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("show").set_defaults(fn=cmd_show)
+    s = sub.add_parser("stats")
+    s.add_argument("--all", action="store_true", help="include live trades")
+    s.set_defaults(fn=cmd_stats)
     s = sub.add_parser("approve")
     s.add_argument("--index", type=int, required=True)
     s.add_argument("--reply", required=True, help="the user's reply, word for word")

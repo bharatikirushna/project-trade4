@@ -366,13 +366,14 @@ DEFAULT_CONFIG = {
     "min_expectancy_r": 0.15,     # time machine: the bar a setup must clear
     "data_source": "auto",        # auto | kite | yahoo
     "paper": True,
-    # Bank Nifty option buying. 25/50 replaced 15/30 on 14 Dec 2026: on 62
-    # Kite sessions a 15-point stop sat inside one 5-minute bar's normal swing
-    # (median ~44 premium points), and 25/50 won more often (53% vs 47%) and
-    # made more per trade (+0.46R vs +0.22R), in both halves of the sample.
-    # See research/bnf_orb_variants.py.
+    "max_consecutive_losses": 2,  # no new entries today after this many losses in a row
+    "live_gate_min_trades": 20,   # live orders need this many closed paper trades...
+    "live_gate_min_r": 0.0,       # ...averaging at least this R after charges
+    # Bank Nifty option buying: the user's 15/30. Full-year test (Dec 2025 -
+    # Dec 2026, Kite data, charges + 2-pt slippage): no stop/target setting of
+    # the opening-range rule was profitable; see research/bnf_orb_yearly.py.
     "options": {"window": ["09:15", "10:30"], "max_lots": 2, "delta": 0.5,
-                "sl_points": 25, "target_points": 50, "product": "MIS"},
+                "sl_points": 15, "target_points": 30, "product": "MIS"},
 }
 
 

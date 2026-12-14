@@ -82,7 +82,7 @@ class Chain(Workspace):
         self.assertNotIn("OPEN", out)
 
     def test_broker_live_prints_mcp_args_and_duplicate_block(self):
-        self.ready(paper=False)
+        self.ready(paper=False, live_gate_min_trades=0)
         self.run_cli("size", "--write", now=NOW)
         out, _ = self.run_cli("ticket", "approve", "--index", "1", "--reply", "yes", now=NOW, ok=False)
         self.assertIn("REFUSED", out)                           # no risk PASS yet
@@ -95,6 +95,41 @@ class Chain(Workspace):
         self.run_cli("ticket", "result", "--index", "1", "--status", "placed", "--order-id", "123", now=NOW)
         out, code = self.run_cli("risk", now=NOW, ok=False)
         self.assertIn("NO  not a duplicate", out)
+
+    def paper_record(self, nets, day="2026-12-10"):
+        self.write({"positions": {}, "realized": [
+            {"date": day, "symbol": "DEMO", "qty": 10, "entry": 100, "exit": 100, "gross": n, "charges": 0,
+             "net": n, "risk": 500.0, "paper": True} for n in nets]}, "portfolio.json")
+
+    def test_go_live_gate(self):
+        self.ready(paper=False)
+        self.run_cli("size", "--write", now=NOW)
+        self.run_cli("risk", now=NOW)
+        out, code = self.run_cli("ticket", "approve", "--index", "1", "--reply", "yes", now=NOW, ok=False)
+        self.assertIn("REFUSED by the go-live gate: no closed paper trades", out)
+        self.paper_record([300, -500] * 10)                     # 20 trades, losing on average
+        out, code = self.run_cli("ticket", "approve", "--index", "1", "--reply", "yes", now=NOW, ok=False)
+        self.assertIn("average -0.20R", out)
+        self.paper_record([800, -500] * 10)                     # 20 trades, +0.30R
+        out, _ = self.run_cli("ticket", "approve", "--index", "1", "--reply", "yes", now=NOW)
+        self.assertIn('"mode": "place"', out)
+
+    def test_stats(self):
+        self.paper_record([800, -500, -500, 800])
+        out, _ = self.run_cli("ticket", "stats", now=NOW)
+        self.assertIn("closed paper trades: 4   win rate 50%", out)
+        self.assertIn("worst losing streak 2", out)
+        self.assertIn("go-live gate: CLOSED", out)
+
+    def test_two_losses_stop_the_day(self):
+        self.ready()
+        self.run_cli("size", "--write", now=NOW)
+        self.paper_record([-400, -450], day="2026-12-11")
+        out, code = self.run_cli("risk", now=NOW, ok=False)
+        self.assertIn("NO  losses in a row today 2 < 2", out)
+        self.paper_record([-400, 300], day="2026-12-11")
+        out, code = self.run_cli("risk", now=NOW)
+        self.assertIn("ENTRY PASS", out)
 
     def test_daily_limits(self):
         self.ready(max_trades_per_day=1)

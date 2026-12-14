@@ -111,8 +111,8 @@ class BankNifty(Workspace):
         self.config(max_loss_per_trade=1500, daily_loss_limit=3000)
         self.run_cli("bnf", "plan", "--premium", "907.8", "--write", now="2026-12-15 09:40")
         b = self.read("orders.json")
-        self.assertEqual((b["trade"]["lots"], b["trade"]["qty"]), (1, 30))   # 25-pt stop: 2 lots > Rs 1,500
-        self.assertEqual((b["trade"]["stop"], b["trade"]["target"]), (882.8, 957.8))
+        self.assertEqual((b["trade"]["lots"], b["trade"]["qty"]), (2, 60))
+        self.assertEqual((b["trade"]["stop"], b["trade"]["target"]), (892.8, 937.8))
         self.assertEqual(b["orders"][1]["order_type"], "SL")       # no SL-M for options at Zerodha
         self.assertLess(b["orders"][1]["price"], b["orders"][1]["trigger_price"])
         out, code = self.run_cli("risk", now="2026-12-15 09:40")
@@ -134,7 +134,7 @@ class BankNifty(Workspace):
         self.run_cli("bnf", "pick", "--spot", "64391.65", "--chain", CHAIN)
         self.run_cli("bnf", "replay-plan", "--write")
         p = self.read("plan_index.json")
-        self.assertEqual((p["symbol"], p["R"], p["target_R"]), ("NIFTY BANK", 50.0, 2.0))
+        self.assertEqual((p["symbol"], p["R"], p["target_R"]), ("NIFTY BANK", 30.0, 2.0))
 
 
 if __name__ == "__main__":

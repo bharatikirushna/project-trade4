@@ -94,6 +94,15 @@ def check_entry(o, trade, cfg, now, log, fps_done):
               "day's risk %s + this %s <= daily limit %s" % (nc.inr(used), nc.inr(loss or 0),
                                                             nc.inr(cfg["daily_loss_limit"]))))
     r.append((len(opened) < cfg["max_trades_per_day"], "trades today %d < %d" % (len(opened), cfg["max_trades_per_day"])))
+    closed = [x for x in ((nc.load_json(nc.tpath("portfolio.json"), {}) or {}).get("realized") or [])
+              if x.get("date") == day.isoformat()]
+    streak = 0
+    for x in reversed(closed):
+        if x.get("net", 0) > 0:
+            break
+        streak += 1
+    lim = int(cfg.get("max_consecutive_losses", 2))
+    r.append((streak < lim, "losses in a row today %d < %d (stop for the day at %d)" % (streak, lim, lim)))
     # cash and circuits
     if not is_opt:
         margin = o["quantity"] * worst / float(cfg["mis_leverage"])

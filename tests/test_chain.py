@@ -74,6 +74,33 @@ class Entry(Workspace):
         r = m.evaluate(b, "DEMO", nc.parse_ist("2026-12-11 15:00"), side="short")
         self.assertIn(r["state"], ("triggered", "expired", "waiting"))
 
+    def test_both_sides_picks_first_break(self):
+        self.demo()
+        os.environ["TRADER_DIR"] = self.tdir
+        try:
+            b = nc.load_candles("DEMO", "5minute")
+        finally:
+            os.environ.pop("TRADER_DIR")
+        m = load_module("entry")
+        kw = dict(setup="orb", or_minutes=15, level=None, volume_mult=0.0, window=("09:30", "14:30"))
+        r = m.evaluate_both(b, "DEMO", nc.parse_ist("2026-12-11 10:30"), **kw)
+        self.assertEqual((r["state"], r["side"], r["trigger_time"]), ("triggered", "long", "10:05"))
+        self.assertEqual(r["checked_sides"], "both")
+        early = m.evaluate_both(b, "DEMO", nc.parse_ist("2026-12-11 09:41"), **kw)
+        self.assertEqual(early["state"], "waiting")
+        self.assertIn("side needs", early["why"])
+        # a session that breaks down first must come back short (-> PE)
+        mirror = [nc.Bar(x.t, 2000 - x.o, 2000 - x.l, 2000 - x.h, 2000 - x.c, x.v) for x in b]
+        r = m.evaluate_both(mirror, "DEMO", nc.parse_ist("2026-12-11 10:30"), **kw)
+        self.assertEqual((r["state"], r["side"], r["trigger_time"]), ("triggered", "short", "10:05"))
+
+    def test_cli_both_sides(self):
+        self.demo()
+        out, _ = self.run_cli("entry", "check", "DEMO", "--side", "both", now="2026-12-11 10:30")
+        self.assertIn("DEMO long: TRIGGERED at 10:05", out)
+        out, _ = self.run_cli("entry", "check", "DEMO", "--side", "both", now="2026-12-11 09:41")
+        self.assertIn("both sides: WAITING", out)
+
     def test_real_reliance_session(self):
         """Kite MCP 5-minute bars for RELIANCE, 11 Dec 2026."""
         from helpers import FIX

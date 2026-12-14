@@ -3,6 +3,7 @@
 
   python entry.py check RELIANCE                         # ORB long, 15-min range
   python entry.py check RELIANCE --side short            # breakdown below the range
+  python entry.py check "NIFTY BANK" --side both         # whichever side breaks first (CE up, PE down)
   python entry.py check SBIN --setup level --level 1150  # first close above 1150
   python entry.py check RELIANCE --refresh               # fetch today's bars first
   python entry.py watch RELIANCE --every 60              # loop until triggered
@@ -97,15 +98,41 @@ def evaluate(bars_all, symbol, now, setup="orb", side="long", or_minutes=15, lev
     return res
 
 
+def evaluate_both(bars_all, symbol, now, **kw):
+    """Check the long and the short side; the side whose trigger bar came
+    first wins. With neither triggered, report the side the price is
+    closer to (its distance says how far the other side is too)."""
+    lo = evaluate(bars_all, symbol, now, side="long", **kw)
+    sh = evaluate(bars_all, symbol, now, side="short", **kw)
+    fired = [r for r in (lo, sh) if r["state"] == "triggered"]
+    if fired:
+        best = min(fired, key=lambda r: r["trigger_time"])
+        best["checked_sides"] = "both"
+        return best
+    if lo["state"] == sh["state"] == "waiting" and "distance" in lo and "distance" in sh:
+        best = lo if lo["distance"] <= sh["distance"] else sh
+        other = sh if best is lo else lo
+        best["why"] += "; the %s side needs %.2f more" % (other["side"], other["distance"])
+    else:
+        best = lo
+    best["checked_sides"] = "both"
+    return best
+
+
 def run_check(a, cfg):
     now = nc.now_ist(a.now)
     if a.refresh:
         bars, src = nc.fetch_candles(a.symbol, a.interval, 5, a.source)
         nc.save_candles(a.symbol, a.interval, bars, src)
     bars = nc.load_candles(a.symbol, a.interval)
-    res = evaluate(bars, a.symbol, now, a.setup, a.side, a.or_minutes, a.level, a.volume_mult,
-                   tuple(cfg["entry_window"]))
-    line = "%s %s %s: %s" % (res["checked_at"], a.symbol, a.side, res["state"].upper())
+    kw = dict(setup=a.setup, or_minutes=a.or_minutes, level=a.level, volume_mult=a.volume_mult,
+              window=tuple(cfg["entry_window"]))
+    if a.side == "both":
+        res = evaluate_both(bars, a.symbol, now, **kw)
+    else:
+        res = evaluate(bars, a.symbol, now, side=a.side, **kw)
+    line = "%s %s %s: %s" % (res["checked_at"], a.symbol, res["side"] if a.side != "both" or
+                             res["state"] == "triggered" else "both sides", res["state"].upper())
     if res["state"] == "triggered":
         line += " at %s, close %.2f" % (res["trigger_time"], res["entry_price"])
     print(line)
@@ -125,7 +152,8 @@ def main(argv=None):
         s.add_argument("symbol", type=str.upper)
         s.add_argument("--setup", default="orb", choices=["orb", "level"])
         s.add_argument("--level", type=float)
-        s.add_argument("--side", default="long", choices=["long", "short"])
+        s.add_argument("--side", default="long", choices=["long", "short", "both"],
+                       help="both: whichever side breaks first (for Bank Nifty: up = CE, down = PE)")
         s.add_argument("--or-minutes", type=int)
         s.add_argument("--interval", default="5minute")
         s.add_argument("--volume-mult", type=float, default=0.0,
@@ -140,6 +168,8 @@ def main(argv=None):
     a.or_minutes = a.or_minutes or cfg["or_minutes"]
     if a.side == "short" and not cfg["allow_short"]:
         raise SystemExit("error: shorts are off (allow_short: false in trader/config.json)")
+    if a.side == "both" and not cfg["allow_short"] and a.symbol not in ("NIFTY BANK", "BANKNIFTY"):
+        a.side = "long"  # a stock short needs allow_short; an index short only picks a PE
     if a.cmd == "check":
         run_check(a, cfg)
         return

@@ -28,8 +28,12 @@ python3 "${CLAUDE_SKILL_DIR}/../nse-timemachine/timemachine.py" run --plan trade
 
 ## The flow
 
-1. Spot: Zerodha MCP `market` `mode=ltp` for `NSE:NIFTY BANK` (or run
-   nse-entry on `"NIFTY BANK"` for an ORB trigger).
+1. Direction first: run nse-entry with `check "NIFTY BANK" --side both
+   --refresh`. An upside break picks the ATM CE, a downside break the ATM PE;
+   `from-entry` reads the side from trader/entry.json. Never check only one
+   side unless the user asks. (Or take the spot from the Zerodha MCP `ltp`
+   for `NSE:NIFTY BANK` and `pick --side long|short`.)
+   Without a chain file, pass the lot size: `plan --premium P --lot-size 30`.
 2. Chain: `market` `mode=option_chain`, `underlying=BANKNIFTY`. The chain
    pages by strike from the lowest; page with `from`/`limit` to the 3 strikes
    around the spot (round to 100) and save that page to

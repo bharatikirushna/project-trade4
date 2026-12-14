@@ -19,7 +19,7 @@ argument-hint: "[SYMBOL] [--side long|short] [--setup orb|level]"
 python3 "${CLAUDE_SKILL_DIR}/entry.py" check RELIANCE                    # ORB long, 15-min range
 python3 "${CLAUDE_SKILL_DIR}/entry.py" check RELIANCE --side short
 python3 "${CLAUDE_SKILL_DIR}/entry.py" check SBIN --setup level --level 1150
-python3 "${CLAUDE_SKILL_DIR}/entry.py" check "NIFTY BANK"                # for nse-banknifty
+python3 "${CLAUDE_SKILL_DIR}/entry.py" check "NIFTY BANK" --side both    # for nse-banknifty: up = CE, down = PE
 python3 "${CLAUDE_SKILL_DIR}/entry.py" check RELIANCE --refresh          # fetch today's bars first (Kite REST / Yahoo)
 python3 "${CLAUDE_SKILL_DIR}/entry.py" watch RELIANCE --every 60         # loop until triggered or expired
 ```
@@ -39,6 +39,8 @@ complete at 10:15.
 - The opening range is the first `or_minutes` (15 by default) from 09:15.
 - A cross before the entry window opens (09:30 by default) does not count;
   after the window closes (14:30) the setup is expired.
-- Long and short. Shorts need `allow_short` (on by default) and are MIS only.
+- Long, short, or `--side both` (whichever breaks first). Always use
+  `--side both` for Bank Nifty: an upside break means a CE, a downside break
+  a PE. Stock shorts need `allow_short` (on by default) and are MIS only.
 - Report the state in one line, the reason in a second. On TRIGGERED, hand
   off to `/nse-exit` straight away: the stop comes before the order.
